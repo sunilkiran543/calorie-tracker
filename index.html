@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>cal.track</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #0e0e10; --surface: #18181c; --surface2: #222228; --border: #2e2e38;
+      --accent: #c8f04a; --accent2: #f04a7a;
+      --protein: #4af0c8; --carbs: #f0c84a; --fat: #c84af0;
+      --text: #f0f0f0; --muted: #888898; --radius: 16px;
+    }
+    body {
+      font-family: 'Syne', sans-serif; background: var(--bg); color: var(--text);
+      min-height: 100vh; padding: 2rem 1rem 4rem;
+      background-image: radial-gradient(ellipse at 20% 0%, #1e2e0a33 0%, transparent 60%),
+                        radial-gradient(ellipse at 80% 100%, #2e0a1a22 0%, transparent 60%);
+    }
+    .container { max-width: 700px; margin: 0 auto; }
+    header { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 2.5rem; animation: fadeUp 0.5s ease both; }
+    header h1 { font-size: 2.2rem; font-weight: 800; letter-spacing: -1px; }
+    header h1 span { color: var(--accent); }
+    .date-badge { font-family: 'DM Mono', monospace; font-size: 0.75rem; color: var(--muted); background: var(--surface); border: 1px solid var(--border); padding: 6px 12px; border-radius: 100px; }
+    /* CARD */
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.5rem; margin-bottom: 1.5rem; }
+    .card-title { font-size: 0.82rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 1rem; }
+    /* GOAL */
+    .goal-card { display: flex; align-items: center; gap: 1.5rem; animation: fadeUp 0.5s 0.1s ease both; }
+    .ring-wrap { position: relative; width: 90px; height: 90px; flex-shrink: 0; }
+    .ring-wrap svg { transform: rotate(-90deg); }
+    .ring-bg { fill: none; stroke: var(--surface2); stroke-width: 8; }
+    .ring-fill { fill: none; stroke: var(--accent); stroke-width: 8; stroke-linecap: round; transition: stroke-dashoffset 0.6s cubic-bezier(.4,0,.2,1); }
+    .ring-fill.over { stroke: var(--accent2); }
+    .ring-label { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; font-family: 'DM Mono', monospace; }
+    .ring-label .cal-count { font-size: 1.1rem; font-weight: 500; line-height: 1; }
+    .ring-label .cal-unit { font-size: 0.55rem; color: var(--muted); margin-top: 2px; }
+    .goal-info { flex: 1; }
+    .goal-info h2 { font-size: 1rem; font-weight: 700; margin-bottom: 0.25rem; }
+    .remaining { font-family: 'DM Mono', monospace; font-size: 0.8rem; color: var(--muted); margin-bottom: 0.75rem; }
+    .remaining span { color: var(--accent); }
+    .goal-input-row { display: flex; gap: 8px; }
+    .goal-input-row input { background: var(--surface2); border: 1px solid var(--border); color: var(--text); border-radius: 8px; padding: 6px 10px; font-family: 'DM Mono', monospace; font-size: 0.85rem; width: 110px; outline: none; transition: border-color 0.2s; }
+    .goal-input-row input:focus { border-color: var(--accent); }
+    .btn-sm { background: var(--accent); color: #0e0e10; border: none; border-radius: 8px; padding: 6px 14px; font-family: 'Syne', sans-serif; font-size: 0.8rem; font-weight: 700; cursor: pointer; transition: opacity 0.2s; }
+    .btn-sm:hover { opacity: 0.85; }
+    /* MACROS */
+    .macros-card { animation: fadeUp 0.5s 0.15s ease both; }
+    .macro-row { display: flex; gap: 1rem; margin-bottom: 0.75rem; flex-wrap: wrap; }
+    .macro-pill { flex: 1; min-width: 80px; background: var(--surface2); border-radius: 10px; padding: 10px 12px; text-align: center; }
+    .macro-pill .val { font-family: 'DM Mono', monospace; font-size: 1.1rem; font-weight: 500; }
+    .macro-pill .lbl { font-size: 0.65rem; color: var(--muted); margin-top: 2px; text-transform: uppercase; letter-spacing: 0.5px; }
+    .macro-pill.protein .val { color: var(--protein); }
+    .macro-pill.carbs .val   { color: var(--carbs); }
+    .macro-pill.fat .val     { color: var(--fat); }
+    .macro-bar-wrap { display: flex; height: 8px; border-radius: 100px; overflow: hidden; gap: 2px; }
+    .macro-bar-seg { height: 100%; border-radius: 100px; transition: width 0.6s ease; min-width: 0; }
+    .macro-bar-seg.protein { background: var(--protein); }
+    .macro-bar-seg.carbs   { background: var(--carbs); }
+    .macro-bar-seg.fat     { background: var(--fat); }
+    /* SEARCH */
+    .add-card { animation: fadeUp 0.5s 0.2s ease both; }
+    .search-row { display: flex; gap: 10px; margin-bottom: 0.75rem; }
+    .search-row input { flex: 1; background: var(--surface2); border: 1px solid var(--border); color: var(--text); border-radius: 10px; padding: 10px 14px; font-family: 'Syne', sans-serif; font-size: 0.9rem; outline: none; transition: border-color 0.2s; }
+    .search-row input:focus { border-color: var(--accent); }
+    .btn-search { background: var(--surface2); color: var(--text); border: 1px solid var(--border); border-radius: 10px; padding: 10px 18px; font-family: 'Syne', sans-serif; font-weight: 700; font-size: 0.9rem; cursor: pointer; white-space: nowrap; transition: border-color 0.2s; }
+    .btn-search:hover { border-color: var(--accent); }
+    .search-results { display: none; flex-direction: column; gap: 6px; max-height: 260px; overflow-y: auto; margin-bottom: 0.75rem; }
+    .search-results.visible { display: flex; }
+    .search-results::-webkit-scrollbar { width: 4px; }
+    .search-results::-webkit-scrollbar-thumb { background: var(--border); border-radius: 100px; }
+    .result-item { background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; cursor: pointer; transition: border-color 0.2s; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .result-item:hover { border-color: var(--accent); }
+    .result-item.selected { border-color: var(--accent); background: #1e2a08; }
+    .result-name { font-size: 0.85rem; font-weight: 600; }
+    .result-brand { font-size: 0.72rem; color: var(--muted); margin-top: 2px; }
+    .result-macros { font-family: 'DM Mono', monospace; font-size: 0.72rem; color: var(--muted); text-align: right; white-space: nowrap; }
+    .result-macros .kcal { color: var(--accent); font-weight: 500; }
+    .search-status { font-family: 'DM Mono', monospace; font-size: 0.8rem; color: var(--muted); padding: 12px 0; text-align: center; }
+    .selected-preview { display: none; background: #1e2a08; border: 1px solid #c8f04a55; border-radius: 10px; padding: 10px 14px; margin-bottom: 0.75rem; }
+    .selected-preview.visible { display: block; }
+    .prev-name { font-weight: 700; font-size: 0.88rem; margin-bottom: 3px; }
+    .prev-macros { font-family: 'DM Mono', monospace; font-size: 0.75rem; color: var(--muted); }
+    .prev-macros span { color: var(--accent); }
+    .manual-toggle { font-size: 0.78rem; color: var(--muted); cursor: pointer; display: inline-block; margin-bottom: 0.75rem; }
+    .manual-toggle:hover { color: var(--accent); }
+    .manual-fields { display: none; gap: 8px; flex-wrap: wrap; margin-bottom: 0.75rem; }
+    .manual-fields.visible { display: flex; }
+    .field-group { display: flex; flex-direction: column; gap: 3px; }
+    .field-group .lbl { font-size: 0.7rem; color: var(--muted); }
+    .field-group input { background: var(--surface2); border: 1px solid var(--border); color: var(--text); border-radius: 8px; padding: 7px 10px; font-family: 'DM Mono', monospace; font-size: 0.82rem; outline: none; width: 80px; transition: border-color 0.2s; }
+    .field-group input.wide { width: 145px; }
+    .field-group input:focus { border-color: var(--accent); }
+    .btn-add { background: var(--accent); color: #0e0e10; border: none; border-radius: 10px; padding: 10px 22px; font-family: 'Syne', sans-serif; font-weight: 700; font-size: 0.95rem; cursor: pointer; transition: opacity 0.2s; }
+    .btn-add:hover { opacity: 0.85; }
+    .btn-add:disabled { opacity: 0.35; cursor: not-allowed; }
+    /* MEAL LIST */
+    .log-card { animation: fadeUp 0.5s 0.3s ease both; }
+    .meal-list { display: flex; flex-direction: column; gap: 8px; }
+    .meal-item { background: var(--surface2); border: 1px solid var(--border); border-radius: 12px; padding: 12px 16px; animation: slideIn 0.3s ease both; }
+    .meal-top { display: flex; align-items: center; gap: 10px; margin-bottom: 5px; }
+    .meal-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex-shrink: 0; }
+    .meal-name { flex: 1; font-size: 0.95rem; font-weight: 600; }
+    .meal-time { font-family: 'DM Mono', monospace; font-size: 0.7rem; color: var(--muted); }
+    .meal-cal { font-family: 'DM Mono', monospace; font-size: 0.9rem; color: var(--accent); min-width: 62px; text-align: right; }
+    .meal-del { background: none; border: none; cursor: pointer; color: var(--muted); font-size: 1rem; padding: 2px 4px; transition: color 0.2s; }
+    .meal-del:hover { color: var(--accent2); }
+    .meal-macros { display: flex; gap: 14px; padding-left: 18px; }
+    .mm { font-family: 'DM Mono', monospace; font-size: 0.72rem; }
+    .mm.p { color: var(--protein); } .mm.c { color: var(--carbs); } .mm.f { color: var(--fat); }
+    .empty-state { text-align: center; padding: 2rem; color: var(--muted); font-size: 0.88rem; border: 1px dashed var(--border); border-radius: 12px; }
+    .empty-state .icon { display: block; font-size: 2rem; margin-bottom: 0.5rem; }
+    /* HISTORY */
+    .history-card { animation: fadeUp 0.5s 0.4s ease both; }
+    .history-list { display: flex; flex-direction: column; gap: 8px; }
+    .history-item { background: var(--surface2); border: 1px solid var(--border); border-radius: 12px; padding: 12px 16px; display: flex; align-items: center; gap: 12px; }
+    .hist-date { font-family: 'DM Mono', monospace; font-size: 0.78rem; color: var(--muted); min-width: 95px; }
+    .hist-bar-wrap { flex: 2; height: 6px; background: var(--surface); border-radius: 100px; overflow: hidden; }
+    .hist-bar { height: 100%; border-radius: 100px; background: var(--accent); transition: width 0.6s ease; }
+    .hist-bar.over { background: var(--accent2); }
+    .hist-cal { font-family: 'DM Mono', monospace; font-size: 0.78rem; min-width: 62px; text-align: right; }
+    /* SPINNER */
+    .spinner { display: inline-block; width: 13px; height: 13px; border: 2px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.6s linear infinite; vertical-align: middle; margin-right: 6px; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @keyframes fadeUp { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes slideIn { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; transform: translateX(0); } }
+    .toast { position: fixed; bottom: 2rem; left: 50%; transform: translateX(-50%) translateY(80px); background: var(--accent); color: #0e0e10; padding: 10px 24px; border-radius: 100px; font-weight: 700; font-size: 0.85rem; transition: transform 0.3s ease; pointer-events: none; z-index: 999; }
+    .toast.show { transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+<div class="container">
+
+  <header>
+    <h1>cal<span>.</span>track</h1>
+    <div class="date-badge" id="dateBadge"></div>
+  </header>
+
+  <!-- GOAL RING -->
+  <div class="card goal-card">
+    <div class="ring-wrap">
+      <svg width="90" height="90" viewBox="0 0 90 90">
+        <circle class="ring-bg" cx="45" cy="45" r="38"/>
+        <circle class="ring-fill" id="ringFill" cx="45" cy="45" r="38" stroke-dasharray="238.76" stroke-dashoffset="238.76"/>
+      </svg>
+      <div class="ring-label">
+        <div class="cal-count" id="ringTotal">0</div>
+        <div class="cal-unit">kcal</div>
+      </div>
+    </div>
+    <div class="goal-info">
+      <h2>Daily Goal</h2>
+      <div class="remaining" id="remainingText">Set your goal below</div>
+      <div class="goal-input-row">
+        <input type="number" id="goalInput" placeholder="e.g. 2000" min="100" max="9999"/>
+        <button class="btn-sm" onclick="setGoal()">Set</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MACROS -->
+  <div class="card macros-card">
+    <div class="card-title">Nutrition Breakdown</div>
+    <div class="macro-row">
+      <div class="macro-pill protein"><div class="val" id="macroP">0g</div><div class="lbl">Protein</div></div>
+      <div class="macro-pill carbs">  <div class="val" id="macroC">0g</div><div class="lbl">Carbs</div></div>
+      <div class="macro-pill fat">    <div class="val" id="macroF">0g</div><div class="lbl">Fat</div></div>
+    </div>
+    <div class="macro-bar-wrap">
+      <div class="macro-bar-seg protein" id="barP" style="width:0%"></div>
+      <div class="macro-bar-seg carbs"   id="barC" style="width:0%"></div>
+      <div class="macro-bar-seg fat"     id="barF" style="width:0%"></div>
+    </div>
+  </div>
+
+  <!-- ADD MEAL -->
+  <div class="card add-card">
+    <div class="card-title">Log a Meal</div>
+    <div class="search-row">
+      <input type="text" id="searchInput" placeholder="Search food (e.g. banana, chicken breast)…"/>
+      <button class="btn-search" onclick="searchFood()">Search</button>
+    </div>
+    <div class="search-results" id="searchResults"></div>
+    <div class="selected-preview" id="selectedPreview">
+      <div class="prev-name" id="prevName"></div>
+      <div class="prev-macros" id="prevMacros"></div>
+    </div>
+    <span class="manual-toggle" onclick="toggleManual()">✏️ Enter nutrition manually instead</span>
+    <div class="manual-fields" id="manualFields">
+      <div class="field-group"><span class="lbl">Food name</span><input class="wide" type="text" id="manualName" placeholder="Name"/></div>
+      <div class="field-group"><span class="lbl">Calories</span><input type="number" id="manualCal" placeholder="kcal" min="0"/></div>
+      <div class="field-group"><span class="lbl">Protein (g)</span><input type="number" id="manualP" placeholder="0" min="0"/></div>
+      <div class="field-group"><span class="lbl">Carbs (g)</span><input type="number" id="manualC" placeholder="0" min="0"/></div>
+      <div class="field-group"><span class="lbl">Fat (g)</span><input type="number" id="manualF" placeholder="0" min="0"/></div>
+    </div>
+    <button class="btn-add" id="addBtn" onclick="addMeal()" disabled>+ Add to Log</button>
+  </div>
+
+  <!-- TODAY'S LOG -->
+  <div class="card log-card">
+    <div class="card-title">Today's Log</div>
+    <div class="meal-list" id="mealList"></div>
+  </div>
+
+  <!-- HISTORY -->
+  <div class="card history-card">
+    <div class="card-title">Past 7 Days</div>
+    <div class="history-list" id="historyList"></div>
+  </div>
+
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+let selectedFood = null;
+let manualMode = false;
+
+const todayKey = () => new Date().toISOString().slice(0, 10);
+const loadData = () => JSON.parse(localStorage.getItem('calTracker3') || '{}');
+const saveData = d => localStorage.setItem('calTracker3', JSON.stringify(d));
+const todayEntry = () => { const d = loadData(); return d[todayKey()] || { meals: [], goal: 2000 }; };
+const saveTodayEntry = obj => { const d = loadData(); d[todayKey()] = obj; saveData(d); };
+
+document.getElementById('dateBadge').textContent =
+  new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
+
+function init() {
+  document.getElementById('goalInput').value = todayEntry().goal || 2000;
+  renderAll();
+}
+
+function setGoal() {
+  const val = parseInt(document.getElementById('goalInput').value);
+  if (!val || val < 100) { showToast('Enter a valid goal!'); return; }
+  const e = todayEntry(); e.goal = val; saveTodayEntry(e);
+  renderRing(); showToast('Goal updated!');
+}
+
+async function searchFood() {
+  const q = document.getElementById('searchInput').value.trim();
+  if (!q) { showToast('Type a food to search!'); return; }
+  const box = document.getElementById('searchResults');
+  box.innerHTML = `<div class="search-status"><span class="spinner"></span>Searching Open Food Facts…</div>`;
+  box.classList.add('visible');
+  selectedFood = null;
+  document.getElementById('selectedPreview').classList.remove('visible');
+  document.getElementById('addBtn').disabled = true;
+  try {
+    const url = `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(q)}&search_simple=1&action=process&json=1&page_size=12&fields=product_name,brands,nutriments`;
+    const res = await fetch(url);
+    const data = await res.json();
+    const products = (data.products || [])
+      .filter(p => p.product_name && p.nutriments && p.nutriments['energy-kcal_100g'] != null)
+      .slice(0, 8);
+    if (!products.length) {
+      box.innerHTML = `<div class="search-status">No results. Try a different term or use manual entry.</div>`;
+      return;
+    }
+    box.innerHTML = products.map((p, i) => {
+      const kcal = Math.round(p.nutriments['energy-kcal_100g'] || 0);
+      const prot = +(p.nutriments['proteins_100g'] || 0).toFixed(1);
+      const carb = +(p.nutriments['carbohydrates_100g'] || 0).toFixed(1);
+      const fat  = +(p.nutriments['fat_100g'] || 0).toFixed(1);
+      const brand = p.brands ? p.brands.split(',')[0].trim() : '';
+      return `<div class="result-item" data-idx="${i}" data-name="${escHtml(p.product_name)}" data-brand="${escHtml(brand)}" data-kcal="${kcal}" data-p="${prot}" data-c="${carb}" data-f="${fat}" onclick="selectFood(this)">
+        <div><div class="result-name">${escHtml(p.product_name)}</div>${brand ? `<div class="result-brand">${escHtml(brand)}</div>` : ''}</div>
+        <div class="result-macros"><span class="kcal">${kcal}</span> kcal<br>P:${prot}g C:${carb}g F:${fat}g<div style="font-size:.62rem;margin-top:2px;opacity:.6">per 100g</div></div>
+      </div>`;
+    }).join('');
+  } catch {
+    box.innerHTML = `<div class="search-status">Search failed. Use manual entry below.</div>`;
+  }
+}
+
+function selectFood(el) {
+  document.querySelectorAll('.result-item').forEach(r => r.classList.remove('selected'));
+  el.classList.add('selected');
+  selectedFood = { name: el.dataset.name, cal: +el.dataset.kcal, p: +el.dataset.p, c: +el.dataset.c, f: +el.dataset.f };
+  document.getElementById('prevName').textContent = selectedFood.name;
+  document.getElementById('prevMacros').innerHTML = `<span>${selectedFood.cal} kcal</span> · P: ${selectedFood.p}g · C: ${selectedFood.c}g · F: ${selectedFood.f}g <span style="opacity:.5">(per 100g)</span>`;
+  document.getElementById('selectedPreview').classList.add('visible');
+  document.getElementById('addBtn').disabled = false;
+}
+
+function toggleManual() {
+  manualMode = !manualMode;
+  document.getElementById('manualFields').classList.toggle('visible', manualMode);
+  if (manualMode) {
+    selectedFood = null;
+    document.getElementById('selectedPreview').classList.remove('visible');
+    document.getElementById('addBtn').disabled = false;
+  } else {
+    document.getElementById('addBtn').disabled = !selectedFood;
+  }
+}
+
+function addMeal() {
+  let meal;
+  if (manualMode) {
+    const name = document.getElementById('manualName').value.trim();
+    const cal  = +document.getElementById('manualCal').value || 0;
+    const p    = +document.getElementById('manualP').value  || 0;
+    const c    = +document.getElementById('manualC').value  || 0;
+    const f    = +document.getElementById('manualF').value  || 0;
+    if (!name) { showToast('Enter a food name!'); return; }
+    if (!cal)  { showToast('Enter calories!'); return; }
+    meal = { name, cal, p, c, f };
+  } else {
+    if (!selectedFood) { showToast('Select a food first!'); return; }
+    meal = { ...selectedFood };
+  }
+  meal.id   = Date.now();
+  meal.time = new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+  const e = todayEntry(); e.meals.push(meal); saveTodayEntry(e);
+  // reset
+  selectedFood = null;
+  document.getElementById('searchInput').value = '';
+  const box = document.getElementById('searchResults');
+  box.classList.remove('visible'); box.innerHTML = '';
+  document.getElementById('selectedPreview').classList.remove('visible');
+  document.getElementById('addBtn').disabled = true;
+  if (manualMode) ['manualName','manualCal','manualP','manualC','manualF'].forEach(id => document.getElementById(id).value = '');
+  renderAll();
+  showToast(`+${Math.round(meal.cal)} kcal logged!`);
+}
+
+function deleteMeal(id) {
+  const e = todayEntry(); e.meals = e.meals.filter(m => m.id !== id); saveTodayEntry(e); renderAll();
+}
+
+function renderAll() { renderMeals(); renderRing(); renderMacros(); renderHistory(); }
+
+function renderMeals() {
+  const { meals } = todayEntry();
+  const list = document.getElementById('mealList');
+  if (!meals.length) {
+    list.innerHTML = `<div class="empty-state"><span class="icon">🍽️</span>No meals logged yet — search above!</div>`; return;
+  }
+  list.innerHTML = meals.map(m => `
+    <div class="meal-item">
+      <div class="meal-top">
+        <div class="meal-dot"></div>
+        <div class="meal-name">${escHtml(m.name)}</div>
+        <div class="meal-time">${m.time}</div>
+        <div class="meal-cal">${Math.round(m.cal)} kcal</div>
+        <button class="meal-del" onclick="deleteMeal(${m.id})">✕</button>
+      </div>
+      <div class="meal-macros">
+        <span class="mm p">P: ${m.p ? m.p+'g' : '—'}</span>
+        <span class="mm c">C: ${m.c ? m.c+'g' : '—'}</span>
+        <span class="mm f">F: ${m.f ? m.f+'g' : '—'}</span>
+      </div>
+    </div>`).join('');
+}
+
+function renderRing() {
+  const { meals, goal } = todayEntry();
+  const total = meals.reduce((s, m) => s + m.cal, 0);
+  const pct = Math.min(total / goal, 1);
+  const ring = document.getElementById('ringFill');
+  ring.style.strokeDashoffset = 238.76 - pct * 238.76;
+  ring.classList.toggle('over', total > goal);
+  document.getElementById('ringTotal').textContent = Math.round(total);
+  const rem = goal - total;
+  const el = document.getElementById('remainingText');
+  if (rem > 0)       el.innerHTML = `<span>${Math.round(rem)}</span> kcal remaining`;
+  else if (rem === 0) el.innerHTML = `🎯 Goal reached!`;
+  else               el.innerHTML = `<span style="color:var(--accent2)">${Math.abs(Math.round(rem))}</span> kcal over goal`;
+}
+
+function renderMacros() {
+  const { meals } = todayEntry();
+  const totP = meals.reduce((s, m) => s + (m.p || 0), 0);
+  const totC = meals.reduce((s, m) => s + (m.c || 0), 0);
+  const totF = meals.reduce((s, m) => s + (m.f || 0), 0);
+  const total = totP + totC + totF || 1;
+  document.getElementById('macroP').textContent = totP.toFixed(1) + 'g';
+  document.getElementById('macroC').textContent = totC.toFixed(1) + 'g';
+  document.getElementById('macroF').textContent = totF.toFixed(1) + 'g';
+  document.getElementById('barP').style.width = (totP / total * 100).toFixed(1) + '%';
+  document.getElementById('barC').style.width = (totC / total * 100).toFixed(1) + '%';
+  document.getElementById('barF').style.width = (totF / total * 100).toFixed(1) + '%';
+}
+
+function renderHistory() {
+  const data = loadData();
+  const days = [];
+  for (let i = 1; i <= 7; i++) {
+    const d = new Date(); d.setDate(d.getDate() - i);
+    const key = d.toISOString().slice(0, 10);
+    const entry = data[key];
+    if (entry && entry.meals && entry.meals.length) {
+      days.push({ total: entry.meals.reduce((s, m) => s + m.cal, 0), goal: entry.goal || 2000, label: d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) });
+    }
+  }
+  const container = document.getElementById('historyList');
+  if (!days.length) { container.innerHTML = `<div class="empty-state" style="padding:1rem">No history yet — keep logging!</div>`; return; }
+  const maxCal = Math.max(...days.map(d => d.total));
+  container.innerHTML = days.map(d => `
+    <div class="history-item">
+      <div class="hist-date">${d.label}</div>
+      <div class="hist-bar-wrap"><div class="hist-bar ${d.total > d.goal ? 'over':''}" style="width:${(d.total/maxCal*100).toFixed(1)}%"></div></div>
+      <div class="hist-cal">${Math.round(d.total)} kcal</div>
+    </div>`).join('');
+}
+
+const escHtml = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+document.getElementById('searchInput').addEventListener('keydown', e => { if (e.key === 'Enter') searchFood(); });
+init();
+</script>
+</body>
+</html>
